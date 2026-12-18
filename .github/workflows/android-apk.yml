@@ -30,14 +30,31 @@ jobs:
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;29.0.13113456 cmake;3.31.6
 
-      - name: Build debug APK
+      - name: Build release APKs
         working-directory: examples/llama.android
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Verify APK size
+        shell: bash
+        run: |
+          mapfile -t apks < <(find examples/llama.android/app/build/outputs/apk/release -type f -name '*.apk')
+          if ((${#apks[@]} == 0)); then
+            echo "::error::No APK files were generated"
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            size=$(stat -c%s "$apk")
+            echo "$apk: $size bytes"
+            if ((size >= 20000000)); then
+              echo "::error file=$apk::APK is not below 20 MB"
+              exit 1
+            fi
+          done
+
+      - name: Upload APKs
         uses: actions/upload-artifact@v7
         with:
-          name: llama-android-debug-apk
-          path: examples/llama.android/app/build/outputs/apk/debug/*.apk
+          name: llama-android-release-apks
+          path: examples/llama.android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
